@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"runtime/debug"
 	"strings"
 )
@@ -69,6 +70,12 @@ func main() {
 		}
 		opt.MinLevel = r
 	}
+
+	// Ctrl-C delivers SIGINT to the whole pipeline. If we die immediately, the
+	// upstream app loses its stdout mid graceful-shutdown and crashes with EPIPE.
+	// Ignore SIGINT and keep reading until the app closes the pipe (EOF).
+	// Ctrl-\ (SIGQUIT) still terminates us if the upstream never exits.
+	signal.Ignore(os.Interrupt)
 
 	if err := run(os.Stdin, os.Stdout, opt); err != nil {
 		fmt.Fprintln(os.Stderr, "slogger-pretty:", err)
